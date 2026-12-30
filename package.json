@@ -1,6 +1,7 @@
 {
   "name": "island-365",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2022 --outfile=public/app.js",

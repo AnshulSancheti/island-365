@@ -17,3 +17,5 @@ The private link holds a secret that never leaves the browser. The server keeps 
 Each network gets 15 new islands and 300 server calls a minute (`ratelimits` in `wrangler.jsonc`).
 
 Textures, skies and leaves in `public/m` are made by `tools/materials.py` from Poly Haven photos (CC0).
+
+The code is under the [MIT license](LICENSE). The fonts, libraries and photos it includes keep their own, listed in [public/licenses.txt](public/licenses.txt).
