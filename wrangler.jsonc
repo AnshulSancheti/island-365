@@ -1,0 +1,10 @@
+{
+  "name": "island-365",
+  "main": "src/worker.js",
+  "account_id": "400d816fdb1a5f1ac541f7001ab7047a",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/api/*"], "not_found_handling": "single-page-application" },
+  "d1_databases": [{ "binding": "DB", "database_name": "island-365", "database_id": "965604ba-b032-4203-bd46-f44eb5f8f350" }],
+  "ratelimits": [{ "name": "MAKE", "namespace_id": "3651", "simple": { "limit": 6, "period": 60 } }]
+}

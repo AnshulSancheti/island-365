@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>365: your 2027 as an island</title>
+<meta name="description" content="One plot of land a day. What you do decides what gets built. Do nothing and trees grow.">
+<meta name="theme-color" content="#12687f">
+<meta property="og:title" content="365: your 2027 as an island">
+<meta property="og:description" content="One plot of land a day. What you do decides what gets built. Do nothing and trees grow.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://island-365.intelligentape.workers.dev/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/f/c600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<canvas id="sea" aria-label="Your island. Use the arrow buttons on a day's sign to move between days."></canvas>
+
+<header id="top" hidden>
+  <p id="day"></p>
+  <p id="tally"></p>
+</header>
+
+<main id="hero" hidden>
+  <h1>One day, one plot of land.</h1>
+  <p>Your 2027 is an island with 365 plots. Each night, what you did decides what gets built. Do nothing and trees grow.</p>
+  <div class="row">
+    <button class="gold" id="start">Start my island</button>
+    <button class="clear" id="tryRide">Ride through it</button>
+    <button class="clear" id="watch">Watch a year</button>
+  </div>
+  <p class="fine" id="startNote">Free, with no sign-up.</p>
+</main>
+
+<p id="tag" hidden></p>
+<p id="caption" aria-live="polite" hidden><b></b><span></span></p>
+
+<nav id="bar" hidden>
+  <button class="gold" id="build"></button>
+  <button class="clear" id="ride">Ride</button>
+  <button class="clear" id="replay">Replay</button>
+  <button class="clear" id="share">Share</button>
+  <button class="clear" id="menu">Menu</button>
+</nav>
+
+<section id="sign" hidden aria-live="polite">
+  <div class="plate">
+    <button id="prev" aria-label="Previous day">‹</button>
+    <h2><b id="no"></b><span id="street"></span></h2>
+    <button id="next" aria-label="Next day">›</button>
+  </div>
+  <div class="card">
+    <p id="what"></p>
+    <p id="line"></p>
+    <button class="gold" id="edit" hidden></button>
+  </div>
+  <button class="x" id="signX" aria-label="Close">×</button>
+</section>
+
+<form id="check" class="sheet" hidden>
+  <button type="button" class="x" id="checkX" aria-label="Close">×</button>
+  <fieldset id="which" class="seg" hidden><legend>Which day?</legend></fieldset>
+  <fieldset id="kinds"><legend id="kindsLegend"></legend></fieldset>
+  <fieldset id="sizes" class="seg"><legend>How big was it?</legend></fieldset>
+  <label for="words">One line about it <span class="soft">optional</span></label>
+  <textarea id="words" rows="2" maxlength="160"></textarea>
+  <label class="tick" id="hideBox" hidden><input type="checkbox" id="hide"> Keep this line private</label>
+  <p class="soft" id="wordsNote"></p>
+  <p class="err" id="checkErr" role="alert" hidden></p>
+  <button class="gold wide" id="save">Build it</button>
+</form>
+
+<section id="sheet" class="sheet" role="dialog" aria-labelledby="sheetT" hidden>
+  <button type="button" class="x" id="sheetX" aria-label="Close">×</button>
+  <h2 id="sheetT" tabindex="-1"></h2>
+  <div id="sheetB"></div>
+</section>
+
+<section id="hud" hidden>
+  <div id="where"><p class="plate" id="street2" aria-live="polite"></p><div class="card" id="near" hidden><p id="nearWhat"></p><p id="nearLine"></p></div></div>
+  <p id="help"></p>
+  <div id="rideBar"><button class="clear" id="auto" aria-pressed="false">Ride for me</button><button class="clear" id="eyes">Switch view</button><button class="gold" id="leave">Leave</button></div>
+  <i id="stick" hidden></i>
+</section>
+<p id="load" role="status">Building the island…</p>
+<p id="toast" role="status" hidden></p>
+<noscript>365 draws a 3D island and needs JavaScript.</noscript>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
