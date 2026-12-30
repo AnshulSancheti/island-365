@@ -9,8 +9,6 @@
     "dev": "npm run build && npm run -s db && wrangler dev --port 8365"
   },
   "dependencies": {
-    "n8ao": "^2.1.2",
-    "postprocessing": "^6.39.6",
     "three": "^0.170.0",
     "uqr": "^0.1.3"
   },

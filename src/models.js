@@ -16,7 +16,7 @@ const WHITE = '#e9e6de', DARK = '#2b2f33', STONE = '#d8cdb8', TRIM = '#efe9dc', 
 const tmp = new THREE.Color(), V3 = THREE.Vector3;
 let detail = 1; export const setDetail = d => { detail = d; };   // phones get fewer, larger leaf cards
 export class Kit {
-  constructor(seed = 1) { this.body = []; this.cards = { p: [], n: [], c: [], u: [] }; this.rand = rng(seed); }
+  constructor(seed = 1) { this.body = []; this.cards = { p: [], n: [], c: [], u: [], at: [] }; this.rand = rng(seed); }
   put(g, mat, tint = '#ffffff', x = 0, y = 0, z = 0, o = {}) {
     if (g.index) g = g.toNonIndexed();
     if (o.sx || o.sy || o.sz) g.scale(o.sx || 1, o.sy || 1, o.sz || 1);
@@ -65,7 +65,7 @@ export class Kit {
 
   // ---- Planting
   card(x, y, z, w, h, q, normal, tint, cell, bend = 0) {
-    const { p, n, c, u } = this.cards, cu = cell % 2 * .5, cv = cell < 2 ? .5 : 0; tmp.set(tint.c || tint); const s = tint.s ?? 1, seg = bend ? 4 : 1;
+    const { p, n, c, u } = this.cards; this.cards.at.push(p.length / 3, bend ? 24 : 6); const cu = cell % 2 * .5, cv = cell < 2 ? .5 : 0; tmp.set(tint.c || tint); const s = tint.s ?? 1, seg = bend ? 4 : 1;
     const at = (a, t) => { const v = new V3(a * w / 2, t * h, bend ? -bend * t * t * h : 0); v.applyQuaternion(q); return [x + v.x, y + v.y, z + v.z]; };
     for (let i = 0; i < seg; i++) { const t0 = i / seg, t1 = (i + 1) / seg; for (const [a, t] of [[-1, t0], [1, t0], [1, t1], [-1, t0], [1, t1], [-1, t1]]) { p.push(...at(a, t)); n.push(normal.x, normal.y, normal.z); c.push(tmp.r * s, tmp.g * s, tmp.b * s); u.push(cu + (a * .485 + .5) * .5, cv + (t * .97 + .015) * .5); } }
   }
@@ -101,9 +101,18 @@ export class Kit {
   umbrella(x, y, z, tint, r = .06) { this.tube([x, y, z], [x, y + .125, z], .0022, M.METAL, WHITE, { seg: 5 }); this.put(new THREE.ConeGeometry(r, .028, 8, 1, true), M.PAINT, tint, x, y + .12, z); this.cyl(.019, .003, x, y + .036, z, M.WOOD, '#e8d4b8', { seg: 9 }); this.tube([x, y, z], [x, y + .036, z], .003, M.METAL, STEEL, { seg: 5 }); for (let i = 0; i < 3; i++) { const a = i * 2.1; this.box(.016, .022, .016, x + .035 * Math.cos(a), y, z + .035 * Math.sin(a), M.WOOD, '#c9a27a', { ry: a }); } return this; }
   rail(x0, z0, x1, z1, y, h = .05, tint = IRON) { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.round(L / .035)), ry = -Math.atan2(z1 - z0, x1 - x0); this.box(L, .004, .006, (x0 + x1) / 2, y + h, (z0 + z1) / 2, M.METAL, tint, { ry }); for (let i = 0; i <= n; i++) this.box(.0025, h, .0025, x0 + (x1 - x0) * i / n, y, z0 + (z1 - z0) * i / n, M.METAL, tint); return this; }
   done() {
-    const { p, n, c, u } = this.cards; let leaf = null;
-    if (p.length) { leaf = new THREE.BufferGeometry(); leaf.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); leaf.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); leaf.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); leaf.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); }
-    return { body: this.body.length ? mergeGeometries(this.body) : null, leaf };
+    const { p, n, c, u } = this.cards, self = this, leaf = (p, n, c, u) => { if (!p.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); return g; };
+    // lite: the same thing from further off. Parts too thin to see are left out, and fewer, larger leaf cards stand in for many
+    return { body: this.body.length ? mergeGeometries(this.body) : null, leaf: leaf(p, n, c, u), get lite() { return [[.007, 2, 1.34], [.02, 4, 1.65]].map(([thin, step, grow]) => { const b = self.body.filter(g => self.thick(g) >= thin); return { body: b.length ? mergeGeometries(b) : null, leaf: leaf(...self.thinned(step, grow)) }; }); } };
+  }
+  thick(g) { return g.userData.thick ??= this.width(g); }
+  width(g) { const m = g.attributes.aMat.array[0] % 32; if (m >= 17 && m < 18) return 9; g.computeBoundingBox(); const s = g.boundingBox.getSize(new V3()); return [s.x, s.y, s.z].sort((a, b) => a - b)[1]; }
+  thinned(step, grow) {
+    const { p, n, c, u, at } = this.cards, P = [], N = [], C = [], U = [];
+    for (let j = 0; j < at.length; j += 2) {
+      const from = at[j], palm = at[j + 1] === 24, pine = !palm && u[from * 2] >= .5 && u[from * 2 + 1] >= .5; if (!palm && j / 2 % (pine ? step / 2 : step)) continue; const pick = !palm ? [0, 1, 2, 3, 4, 5] : step < 3 ? [...Array(24).keys()] : [0, 1, 8, 0, 8, 11, 12, 13, 20, 12, 20, 23], k = palm || (pine && step < 3) ? 1 : pine ? 1.3 : grow; let x = 0, y = 0, z = 0; for (const q of [0, 1, 2, 5]) { x += p[(from + q) * 3] / 4; y += p[(from + q) * 3 + 1] / 4; z += p[(from + q) * 3 + 2] / 4; }
+      for (const q of pick) { const i = (from + q) * 3; P.push(x + (p[i] - x) * k, y + (p[i + 1] - y) * k, z + (p[i + 2] - z) * k); N.push(n[i], n[i + 1], n[i + 2]); C.push(c[i], c[i + 1], c[i + 2]); U.push(u[(from + q) * 2], u[(from + q) * 2 + 1]); }
+    } return [P, N, C, U];
   }
 }
 

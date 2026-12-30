@@ -8,7 +8,7 @@ Your 2027 as an island with 365 plots. Each day you pick what it was mostly abou
 - Make your own island public by name: `./feature.sh <public id> anshul Anshul`
 - With the dev server running: `node tools/film.mjs wide 1920 1080` (launch clip), `node tools/card.mjs` (link preview), `node tools/test-owner.mjs <d|m> <hero|start|fortnight|ride>`, `node tools/test-visitor.mjs`
 
-`src/layout.js` places the plots, `src/models.js` draws the buildings and trees, `src/materials.js` holds the photo textures, light and sea, `src/island.js` is the 3D scene, `src/bike.js` is the ride, `src/main.js` runs the page, `src/worker.js` is the server, `src/vault.js` makes the keys.
+`src/layout.js` places the plots, `src/models.js` draws the buildings and trees, `src/materials.js` holds the photo textures, light and sea, `src/island.js` is the 3D scene, `src/cull.js` skips what the camera can't see, `src/trace.js` is the ray-traced shade and reflections, `src/post.js` is the glow and final colour, `src/bike.js` is the ride, `src/main.js` runs the page, `src/worker.js` is the server, `src/vault.js` makes the keys.
 
 **Don't change `layout.js` ring sizes, or the kind numbers in `models.js`, after launch.** Saved days are stored as numbers that point into them.
 
