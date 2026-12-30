@@ -3,6 +3,7 @@ import { PLOTS, MONTHS, START, dateOf } from './layout.js';
 import { KINDS } from './models.js';
 import { simulate } from './sim.js';
 import { fresh, valid, unlock } from './vault.js';
+import { encode } from 'uqr';
 
 const $ = id => document.getElementById(id), params = new URLSearchParams(location.search), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SIZES = ['Small', 'Good', 'Big'], DAYS = ['building', 'study', 'earning', 'active', 'people', 'rest'], TAU = Math.PI * 2;
@@ -24,6 +25,7 @@ async function api(method, path, body) {
   const r = await fetch('/api/' + path, { method, headers, body: body && JSON.stringify(body) });
   const v = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(v.error || 'server'), { status: r.status }); return v;
 }
+const why = (e, other) => e.message === 'slow' ? 'Your network is very busy right now. Try again in a minute.' : other;
 let toastT; const toast = t => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, 3200); };
 async function copy(text, done) { try { await navigator.clipboard.writeText(text); toast(done); } catch { prompt('Copy this link:', text); } }
 
@@ -138,13 +140,23 @@ $('check').addEventListener('submit', async e => {
     const plain = isl.open && !hidden; await api('PUT', 'day', { day, kind, size, sealed: line && !plain ? await vault.seal(line) : null, line: line && plain ? line : null });
     const first = !Object.keys(isl.days).length; isl.days[day] = { kind, size, line, hidden }; draft = null; endCheck(true); refresh(); show(day, false); isle.focus(day);
     toast(first ? 'Your first building is up.' : `${PLOTS[day].d} ${MONTHS[PLOTS[day].m]} is built.`);
-  } catch (err) { $('save').disabled = false; $('checkErr').hidden = false; $('checkErr').textContent = err.message === 'locked' ? 'That day is locked now. You can build up to two days back.' : 'That didn’t save. Check your connection and try again.'; }
+  } catch (err) { $('save').disabled = false; $('checkErr').hidden = false; $('checkErr').textContent = err.message === 'locked' ? 'That day is locked now. You can build up to two days back.' : why(err, 'That didn’t save. Check your connection and try again.'); }
 });
 
 // ---- Sheets
 function sheet(title, ...body) { closeAll(); $('bar').hidden = true; $('sheetT').textContent = title; $('sheetB').replaceChildren(...body); $('sheet').hidden = false; $('sheet').scrollTop = 0; $('sheetT').focus(); frameView(); }
 const p = (t, c = '') => el('p', { textContent: t, className: c }), btn = (t, f, c = 'plain') => el('button', { type: 'button', textContent: t, className: c, onclick: f }), stack = (...b) => el('div', { className: 'stack' }, ...b);
 const secretLink = () => `${location.origin}/#k=${vault.secret}`, copySecret = () => copy(secretLink(), 'Private link copied. Keep it somewhere safe.');
+// Phones get their own share menu. Anything else copies.
+const canSend = () => !!navigator.share && matchMedia('(pointer: coarse)').matches;
+const send = () => navigator.share({ title: 'My private 365 link', url: secretLink() }).catch(e => { if (e.name !== 'AbortError') copySecret(); });
+const keep = c => canSend() ? [btn('Send my private link to myself', send, c), btn('Copy my private link', copySecret)] : [btn('Copy my private link', copySecret, c)];
+// The code holds the private link, so it is drawn here in the browser and only when asked for (people post pictures of their island).
+function devices(back) {
+  const { data, size } = encode(secretLink(), { ecc: 'M', border: 4 }), c = el('canvas', { className: 'qr', width: size * 8, height: size * 8 }), x = c.getContext('2d');
+  c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'QR code of your private link'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#142a52'; data.forEach((row, j) => row.forEach((on, i) => on && x.fillRect(i * 8, j * 8, 8, 8)));
+  sheet('Open on another device', p('Scan this with the other device’s camera. It opens this same island there.'), c, p('Keep it to yourself. Anyone who scans it can change or delete your island.', 'soft'), stack(...keep('plain'), btn('Back', back)));
+}
 function reminder() {
   const at = dateOf(Math.max(0, today())), d = at.toISOString().slice(0, 10).replace(/-/g, '');
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//365//island//EN', 'BEGIN:VEVENT', `UID:365-${isl.id}@island`, `DTSTAMP:${d}T000000Z`, `DTSTART:${d}T210000`, `DTEND:${d}T210500`, 'RRULE:FREQ=DAILY;UNTIL=20271231T235959', 'SUMMARY:Build today on 365', `DESCRIPTION:${location.origin}`, `URL:${location.origin}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Build today on 365', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
@@ -153,7 +165,7 @@ function reminder() {
 function save(blob, name) { const u = URL.createObjectURL(blob), a = el('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
 function ready() {
   const go = today() >= 0; sheet('Your island is ready', p('This private link is the only way back in. There’s no account or password, so save it before you do anything else.'),
-    stack(btn('Copy my private link', copySecret, 'gold'), btn('Add a 9 PM reminder', reminder), btn(go ? 'Build today' : 'Look around', () => go ? startCheck(today()) : (closeAll(), home()))));
+    stack(...keep('gold'), btn('Open on another device', () => devices(ready)), btn('Add a 9 PM reminder', reminder), btn(go ? 'Build today' : 'Look around', () => go ? startCheck(today()) : (closeAll(), home()))));
 }
 async function share() {
   const t = today(), img = el('img', { alt: 'Your island as a picture' }), mine = own(), link = mine ? `${location.origin}/${isl.slug || 'i/' + isl.id}` : location.origin + location.pathname;
@@ -167,10 +179,10 @@ async function share() {
 function menu() {
   const li = t => el('li', { textContent: t }), del = btn('Delete my island', async () => {
     if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'Delete everything for good?'; return; }
-    try { await api('DELETE', 'island'); store.set('key', null); location.href = '/'; } catch { toast('That didn’t work. Check your connection and try again.'); }
+    try { await api('DELETE', 'island'); store.set('key', null); location.href = '/'; } catch (e) { toast(why(e, 'That didn’t work. Check your connection and try again.')); }
   }, 'plain bad');
   sheet('How it works', el('ul', {}, li('Each day has one plot. You choose what the day was mostly about and how big it was.'), li('You can build today and the two days before it. After that a day locks.'), li('Days you miss grow trees. Every month has its own woods.'), li('The lighthouse points at today.')),
-    stack(btn('Replay my year', playMine), btn('Copy my private link', copySecret), btn('Add a 9 PM reminder', reminder)), el('hr'), stack(del), el('p', { className: 'soft', textContent: 'Materials and skies: Poly Haven (CC0).', style: 'margin:14px 0 0' }));
+    stack(btn('Replay my year', playMine), btn('Open on another device', () => devices(menu)), ...keep('plain'), btn('Add a 9 PM reminder', reminder)), el('hr'), stack(del), el('p', { className: 'soft', textContent: 'Materials and skies: Poly Haven (CC0).', style: 'margin:14px 0 0' }));
 }
 
 // ---- Start and load
@@ -192,18 +204,18 @@ async function load() {
   const path = location.pathname.replace(/^\/(i\/)?/, '').replace(/\/$/, '').toLowerCase(), key = store.get('key');
   if (path) {
     try { const v = await api('GET', 'view/' + encodeURIComponent(path)); isl = { ...v, days: Object.fromEntries(v.days.map(d => [d.day, d])) }; setMode('view'); isle.setHour(hourNow()); refresh(true); home(); document.title = `${v.name ? v.name + '’s island' : 'An island'} on 365`; return; }
-    catch (e) { if (e.status === 404 || e.status === 400) toast('There’s no island at that link.'); else return offline(); history.replaceState(null, '', '/'); }
+    catch (e) { if (e.status === 404 || e.status === 400) toast('There’s no island at that link.'); else return offline(e); history.replaceState(null, '', '/'); }
   }
   if (valid(key)) {
     try {
       vault = await unlock(key); const v = await api('GET', 'island'), days = {}; for (const d of v.days) days[d.day] = { kind: d.kind, size: d.size, line: d.line || (d.sealed ? await vault.open(d.sealed) : ''), hidden: !!d.sealed };
       isl = { ...v, days }; setMode('own'); isle.setHour(hourNow()); refresh(true); home(); return;
-    } catch (e) { if (e.status === 404) { store.set('key', null); vault = null; toast('That island was deleted, or the link is incomplete.'); } else return offline(); }
+    } catch (e) { if (e.status === 404) { store.set('key', null); vault = null; toast('That island was deleted, or the link is incomplete.'); } else return offline(e); }
   }
   setMode('hero'); if (!$('toast').hidden || calm) { isle.setHour(17.4); isle.show(sim); isle.whole(.5, { d: isle.fit(pad()) }); } playSimIfMoving();
 }
 const playSimIfMoving = () => { if (!calm) playSim(); };
-function offline() { sheet('Couldn’t reach your island', p('Nothing is lost. Check your connection and try again.'), stack(btn('Try again', () => location.reload(), 'gold'))); }
+function offline(e) { sheet('Couldn’t reach your island', p('Nothing is lost. ' + why(e, 'Check your connection and try again.')), stack(btn('Try again', () => location.reload(), 'gold'))); }
 
 $('start').onclick = begin; $('watch').onclick = playSim; $('replay').onclick = playMine; $('share').onclick = share; $('menu').onclick = menu;
 $('build').onclick = () => own() ? startCheck(today()) : store.get('key') ? location.href = '/' : begin();

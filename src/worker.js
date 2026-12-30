@@ -4,6 +4,12 @@ const START = Date.UTC(2027, 0, 1), DAY = 864e5;
 const json = (v, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+// Limits count by network. One home or phone can use any IPv6 address that shares its first four groups, so those count as one.
+function network(ip) {
+  if (!ip.includes(':')) return ip;
+  const [a, b] = ip.split('::').map(s => s ? s.split(':') : []);
+  return (b ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b] : a).slice(0, 4).join(':');
+}
 
 async function owner(req, env) {
   const token = /^Bearer ([\w-]{43})$/.exec(req.headers.get('authorization') || '')?.[1];
@@ -19,6 +25,8 @@ export default {
 };
 
 async function route(req, env) {
+  const net = network(req.headers.get('cf-connecting-ip') || 'local');
+  if (env.API && !(await env.API.limit({ key: net })).success) return json({ error: 'slow' }, 429);
   const url = new URL(req.url), path = url.pathname, now = env.DEV && req.headers.get('x-now') ? Date.parse(req.headers.get('x-now')) : Date.now();
   // "Today" anywhere on Earth, and the two days before it.
   const newest = Math.floor((now + 14 * 36e5 - START) / DAY), oldest = Math.floor((now - 12 * 36e5 - START) / DAY) - 2;
@@ -37,7 +45,7 @@ async function route(req, env) {
 
   if (path === '/api/island' && req.method === 'POST') {
     if (row) return json({ id: row.id, start: row.start });
-    if (env.MAKE && !(await env.MAKE.limit({ key: req.headers.get('cf-connecting-ip') || 'local' })).success) return json({ error: 'slow' }, 429);
+    if (env.MAKE && !(await env.MAKE.limit({ key: net })).success) return json({ error: 'slow' }, 429);
     const { start } = await req.json().catch(() => ({}));
     if (!int(start, 0, 364) || (start > Math.max(0, newest)) || start < Math.max(0, oldest)) return json({ error: 'start' }, 400);
     const id = [...crypto.getRandomValues(new Uint8Array(9))].map(b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');

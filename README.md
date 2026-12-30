@@ -12,6 +12,8 @@ Your 2027 as an island with 365 plots. Each day you pick what it was mostly abou
 
 **Don't change `layout.js` ring sizes, or the kind numbers in `models.js`, after launch.** Saved days are stored as numbers that point into them.
 
-The private link holds a secret that never leaves the browser. The server keeps a hash of a token made from it, and lines arrive encrypted. Only islands marked open by `feature.sh` store readable lines, which is why there is nothing to moderate. A lost private link cannot be recovered.
+The private link holds a secret that never leaves the browser. The server keeps a hash of a token made from it, and lines arrive encrypted. Only islands marked open by `feature.sh` store readable lines, which is why there is nothing to moderate. A lost private link cannot be recovered. It is also how people sync: opening it, or scanning its QR code, puts the same island on another device.
+
+Each network gets 15 new islands and 300 server calls a minute (`ratelimits` in `wrangler.jsonc`).
 
 Textures, skies and leaves in `public/m` are made by `tools/materials.py` from Poly Haven photos (CC0).
